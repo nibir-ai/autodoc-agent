@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Authorize AutoDoc Agent — GitLab Connection</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #F4F0EA; color: #000; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        .brutal-card { background: #fff; border: 4px solid #000; box-shadow: 8px 8px 0px #000; padding: 32px; width: 100%; max-width: 440px; }
+        h1 { font-size: 1.6rem; font-weight: 900; text-transform: uppercase; margin-bottom: 16px; letter-spacing: -1px; text-align: center; }
+        .gitlab-logo { text-align: center; font-size: 36px; margin-bottom: 12px; }
+        .auth-flow-graphics { display: flex; align-items: center; justify-content: center; gap: 16px; margin-bottom: 24px; font-size: 24px; }
+        .auth-flow-arrow { animation: bounceRight 1.5s infinite; }
+        .permissions-list { border: 2px solid #000; background-color: #fafafa; padding: 16px; margin-bottom: 24px; }
+        .permissions-item { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; font-size: 0.9rem; font-weight: bold; }
+        .permissions-item input { appearance: none; width: 16px; height: 16px; border: 2px solid #000; background-color: #fc6d26; display: inline-block; flex-shrink: 0; position: relative; margin-top: 2px; }
+        .permissions-item input::after { content: "✓"; font-size: 12px; color: #fff; font-weight: 900; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
+        button { width: 100%; padding: 14px; font-size: 16px; font-weight: 900; text-transform: uppercase; background-color: #fc6d26; color: #fff; border: 4px solid #000; box-shadow: 4px 4px 0px #000; cursor: pointer; outline: none; transition: transform 0.1s, box-shadow 0.1s; }
+        button:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0px #000; }
+        button:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0px #000; }
+        .footer-text { text-align: center; font-size: 0.8rem; margin-top: 20px; color: #555; }
+        @keyframes bounceRight {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body>
+    <div class="brutal-card">
+        <div class="gitlab-logo">🦊</div>
+        <div class="auth-flow-graphics">
+            <span>💻</span>
+            <span class="auth-flow-arrow">➔</span>
+            <span>🦊</span>
+        </div>
+        <h1>Authorize AutoDoc</h1>
+        <p style="font-size: 0.95rem; margin-bottom: 20px; text-align: center; font-weight: bold;">
+            AutoDoc Agent wants to link to your GitLab account.
+        </p>
+        <form id="oauth-form">
+            <div class="permissions-list">
+                <div class="permissions-item">
+                    <input type="checkbox" checked disabled>
+                    <span>Read access to GitLab projects tree</span>
+                </div>
+                <div class="permissions-item">
+                    <input type="checkbox" checked disabled>
+                    <span>Write access to commit and push generated docs (API usage)</span>
+                </div>
+            </div>
+            <button type="submit">Authorize GitLab Account 🚀</button>
+        </form>
+        <p class="footer-text">Redirects back to http://localhost:8000/ upon success.</p>
+    </div>
+
+    <script>
+        document.getElementById('oauth-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (window.opener) {
+                window.opener.postMessage({
+                    type: 'oauth-success',
+                    provider: 'gitlab',
+                    username: 'nibir-gitlab-dev'
+                }, '*');
+            }
+            window.close();
+        });
+    </script>
+</body>
+</html>

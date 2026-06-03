@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoDoc Agent — Neo-Brutalist IDE Console</title>
+    <meta name="description" content="AI-powered codebase documentation generator with ChatGPT and Gemini integration. Neo-Brutalist VS Code-style interface.">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- 1. Authentication Login Screen Overlay -->
+    <div id="login-screen" class="login-overlay">
+        <div class="brutal-card login-card">
+            <div class="terminal-header">
+                <span class="terminal-title">AUTH_SYSTEM_LOGIN</span>
+                <div class="terminal-controls">
+                    <span class="control-dot red"></span>
+                    <span class="control-dot yellow"></span>
+                    <span class="control-dot green"></span>
+                </div>
+            </div>
+            <div style="padding: 24px;">
+                <div class="login-logo">💻 AUTODOC CONSOLE</div>
+                <h1 style="font-size: 2.2rem; text-align: center; margin-bottom: 20px;">System Login</h1>
+                <form id="login-form">
+                    <div class="form-group">
+                        <label for="login-username">Username</label>
+                        <input type="text" id="login-username" class="brutal-input" value="admin" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" class="brutal-input" value="password" required>
+                    </div>
+                    <button type="submit" class="brutal-btn primary" style="margin-top: 10px;">Access Workspace ⚡</button>
+                </form>
+                <div class="login-hint">Hint: use default credentials <strong>admin / password</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Full-Screen Generation Loading Overlay -->
+    <div id="generation-overlay" class="generation-overlay" style="display: none;">
+        <div class="gen-overlay-inner">
+            <div class="gen-header">
+                <h2>🤖 Generating Documentation</h2>
+                <span class="badge magenta animate-pulse" id="gen-llm-badge">CHATGPT</span>
+            </div>
+            
+            <div class="gen-progress-section">
+                <div class="progress-container" style="margin: 20px 0;">
+                    <div id="gen-progress-bar" class="progress-bar"></div>
+                    <div id="gen-progress-percent" class="progress-label">0%</div>
+                </div>
+            </div>
+
+            <div class="gen-stage-list" id="gen-stage-list">
+                <!-- Dynamically populated stages -->
+            </div>
+
+            <div class="gen-fun-text" id="gen-fun-text">
+                Initializing agent pipeline...
+            </div>
+
+            <div class="gen-file-scanner" id="gen-file-scanner" style="display: none;">
+                <div class="scanner-title">Repository Files Scanned</div>
+                <div id="gen-scanner-grid" class="scanner-grid" style="max-height: 160px;"></div>
+            </div>
+
+            <div class="gen-ascii-art" id="gen-ascii-art">
+<pre>
+    ╔══════════════════════════════════════╗
+    ║  AutoDoc Agent Pipeline Running...  ║
+    ║  ▓▓▓▓▓▓░░░░░░░░░░░░░░░░  Fetching  ║
+    ╚══════════════════════════════════════╝
+</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Main VS Code Workspace IDE (Visible after Login) -->
+    <div id="ide-workspace" class="ide-container" style="display: none;">
+        
+        <!-- Activity Bar (Leftmost narrow vertical strip) -->
+        <aside class="activity-bar">
+            <div class="activity-top">
+                <button class="activity-icon active" onclick="switchSidebarTab('explorer-panel')" title="Explorer">📂</button>
+                <button class="activity-icon" onclick="switchSidebarTab('settings-panel')" title="Settings / Connections">⚙️</button>
+            </div>
+            <div class="activity-bottom">
+                <button class="activity-icon" onclick="handleLogout()" title="Logout">🚪</button>
+            </div>
+        </aside>
+
+        <!-- Sidebar Panel (Collapsible content) -->
+        <aside class="sidebar-panel">
+            
+            <!-- Tab 1: File Explorer -->
+            <div id="explorer-panel" class="sidebar-tab active">
+                <div class="sidebar-header">
+                    <h3>Explorer</h3>
+                </div>
+                
+                <!-- Git Account authorization status -->
+                <div class="sidebar-section">
+                    <h4 class="section-title">Git Connection</h4>
+                    <div class="connection-status-row">
+                        <span id="git-provider-label">Linked: None</span>
+                        <span class="indicator-dot red" id="git-indicator"></span>
+                    </div>
+                    <div id="git-oauth-btns" style="display: flex; gap: 8px; margin-top: 8px;">
+                        <button class="brutal-mini-btn" onclick="openOAuth('github')">GitHub 🐙</button>
+                        <button class="brutal-mini-btn" onclick="openOAuth('gitlab')">GitLab 🦊</button>
+                    </div>
+                </div>
+
+                <!-- Repo Selector / Submit Form -->
+                <div class="sidebar-section">
+                    <h4 class="section-title">Repository Selector</h4>
+                    <form id="ide-repo-form">
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <label for="repo-selector">Select Repository</label>
+                            <select id="repo-selector" class="brutal-select">
+                                <option value="">-- Connect Git First --</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Manual url input fallback -->
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <label for="manual-repo-url">Or Paste URL</label>
+                            <input type="url" id="manual-repo-url" class="brutal-input" placeholder="https://github.com/...">
+                        </div>
+
+                        <div class="form-group" style="margin-bottom: 12px;">
+                            <label for="max-files">Max Files</label>
+                            <input type="number" id="max-files" class="brutal-input" value="10" min="1" max="100">
+                        </div>
+
+                        <button type="submit" id="ide-submit-btn" class="brutal-btn primary" style="padding: 8px 12px; font-size: 0.95rem; width: 100%;">
+                            Document Code ⚡
+                        </button>
+                    </form>
+                </div>
+
+                <!-- File Explorer Tree -->
+                <div class="sidebar-section explorer-tree-section" style="flex: 1; display: flex; flex-direction: column;">
+                    <h4 class="section-title">Workspace Files</h4>
+                    <div id="file-tree-container" class="file-tree-list">
+                        <div class="empty-tree-message">No files loaded. Run the generator to scan.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 2: Settings / Connections -->
+            <div id="settings-panel" class="sidebar-tab">
+                <div class="sidebar-header">
+                    <h3>Connections</h3>
+                </div>
+                
+                <div class="sidebar-section">
+                    <h4 class="section-title">LLM Providers</h4>
+                    <div class="form-group" style="margin-bottom: 16px;">
+                        <label for="llm-provider-select">Active Provider</label>
+                        <select id="llm-provider-select" class="brutal-select" onchange="handleLLMProviderChange()">
+                            <option value="ollama">Ollama (Local)</option>
+                            <option value="openai">ChatGPT (Browser)</option>
+                            <option value="gemini">Gemini (Browser)</option>
+                        </select>
+                    </div>
+
+                    <div id="chatgpt-status-card" class="connection-status-card" style="margin-bottom: 12px;">
+                        <div style="font-weight: bold; margin-bottom: 4px;">ChatGPT Connection</div>
+                        <div class="status-indicator">
+                            <span class="indicator-dot red" id="chatgpt-indicator"></span>
+                            <span id="chatgpt-label" style="font-size: 0.85rem;">Status: Not Connected</span>
+                        </div>
+                        <button class="brutal-mini-btn browser-launch-btn" style="margin-top: 8px; width: 100%;" onclick="launchBrowser('chatgpt')">
+                            Open ChatGPT Login 🌐
+                        </button>
+                        <button class="brutal-mini-btn" style="margin-top: 4px; width: 100%; font-size: 0.7rem;" onclick="checkBrowserStatus('chatgpt')">
+                            Check Status 🔍
+                        </button>
+                    </div>
+
+                    <div id="gemini-status-card" class="connection-status-card">
+                        <div style="font-weight: bold; margin-bottom: 4px;">Gemini Connection</div>
+                        <div class="status-indicator">
+                            <span class="indicator-dot red" id="gemini-indicator"></span>
+                            <span id="gemini-label" style="font-size: 0.85rem;">Status: Not Connected</span>
+                        </div>
+                        <button class="brutal-mini-btn browser-launch-btn" style="margin-top: 8px; width: 100%;" onclick="launchBrowser('gemini')">
+                            Open Gemini Login 🌐
+                        </button>
+                        <button class="brutal-mini-btn" style="margin-top: 4px; width: 100%; font-size: 0.7rem;" onclick="checkBrowserStatus('gemini')">
+                            Check Status 🔍
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sidebar-section">
+                    <h4 class="section-title">Cloud Database</h4>
+                    <div id="gdrive-status-card" class="connection-status-card">
+                        <div style="font-weight: bold; margin-bottom: 4px;">Google Drive (5TB DB)</div>
+                        <div class="status-indicator">
+                            <span class="indicator-dot red" id="gdrive-indicator"></span>
+                            <span id="gdrive-label" style="font-size: 0.85rem;">Status: Local Cache Fallback</span>
+                        </div>
+                        <div style="font-size: 0.75rem; margin-top: 6px; color: #555;">
+                            Create <strong>gdrive_credentials.json</strong> in the project root to unlock.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Split Workspace -->
+        <main class="ide-main-split">
+            
+            <!-- Top Segment: Code Editor & Document Viewer Side-by-Side -->
+            <div class="workspace-top-row">
+                
+                <!-- Left Panel: Text Code Editor -->
+                <section class="editor-pane brutal-card">
+                    <div class="panel-header">
+                        <div class="tab-header-title">💻 Code Editor</div>
+                        <div class="editor-tabs">
+                            <button id="btn-orig-code" class="editor-tab-btn active" onclick="switchEditorTab('original')">Original Code</button>
+                            <button id="btn-doc-code" class="editor-tab-btn" onclick="switchEditorTab('documented')">Documented Code</button>
+                        </div>
+                    </div>
+                    <div class="editor-body">
+                        <!-- Code content container -->
+                        <div id="editor-file-title" class="editor-file-bar">No file selected</div>
+                        <pre id="editor-content-area" class="code-view-pre"><code>Select a file from the explorer sidebar to view its source code.</code></pre>
+                    </div>
+                </section>
+
+                <!-- Right Panel: Live Scanner & Documentation Tabs -->
+                <section class="docs-pane brutal-card">
+                    <div class="panel-header">
+                        <div class="tab-header-title">📄 Document Viewer</div>
+                        <div class="doc-tabs">
+                            <button class="doc-tab-btn active" onclick="switchDocTab('readme-pane')">README.md</button>
+                            <button class="doc-tab-btn" onclick="switchDocTab('api-pane')">API_REFERENCE.md</button>
+                            <button class="doc-tab-btn" onclick="switchDocTab('summary-pane')">SUMMARY.md</button>
+                        </div>
+                    </div>
+                    
+                    <div class="docs-body">
+                        <!-- Active Pipeline Progress overlay (visible during active runs) -->
+                        <div id="active-progress-overlay" class="active-progress-overlay" style="display: none;">
+                            <div class="overlay-header">
+                                <h3>Agent Pipeline Running</h3>
+                                <span class="badge magenta animate-pulse" id="overlay-phase">FETCHING</span>
+                            </div>
+                            
+                            <!-- Custom Progress -->
+                            <div class="progress-container" style="margin: 16px 0;">
+                                <div id="overlay-progress-bar" class="progress-bar"></div>
+                                <div id="overlay-progress-percent" class="progress-label">0%</div>
+                            </div>
+                            <div id="overlay-message" style="font-weight: bold; font-size: 0.95rem; margin-bottom: 16px;">
+                                Initializing agent pipeline...
+                            </div>
+                            
+                            <!-- Mini File Tree Scanner Grid -->
+                            <div class="scanner-container" style="margin-top: 10px;">
+                                <div class="scanner-title">Scanned Repository Files</div>
+                                <div id="scanner-grid" class="scanner-grid" style="max-height: 140px;">
+                                    <!-- Populated dynamically -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tab Panes -->
+                        <div id="readme-pane" class="doc-tab-content active">
+                            <div id="readme-output" class="markdown-view-area">
+                                <div class="empty-state">
+                                    <div class="empty-state-icon">📄</div>
+                                    <h3>No README generated yet.</h3>
+                                    <p>Select a repository and start documentation generation.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="api-pane" class="doc-tab-content">
+                            <div id="api-output" class="markdown-view-area">
+                                <div class="empty-state">
+                                    <div class="empty-state-icon">📚</div>
+                                    <h3>No API Reference generated yet.</h3>
+                                    <p>Select a repository and start documentation generation.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="summary-pane" class="doc-tab-content">
+                            <div id="summary-output" class="markdown-view-area">
+                                <div class="empty-state">
+                                    <div class="empty-state-icon">🔍</div>
+                                    <h3>No summary generated yet.</h3>
+                                    <p>Select a repository and start documentation generation.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Bottom Segment: Terminal / Output Console -->
+            <div class="workspace-bottom-row brutal-card">
+                <div class="terminal-header" style="border: none; border-bottom: 3px solid #000; border-radius: 0;">
+                    <div style="display: flex; gap: 16px; align-items: center;">
+                        <span class="terminal-title">Console Terminal</span>
+                        <span class="badge teal" id="terminal-job-badge" style="font-size: 0.75rem; padding: 2px 6px;">Idle</span>
+                    </div>
+                    <div class="terminal-actions" style="display: flex; gap: 8px;">
+                        <button id="terminal-download-btn" class="brutal-mini-btn" style="background-color: var(--accent-teal); color: #000; display: none;" onclick="handleDownloadAll()">
+                            Download All 📦
+                        </button>
+                        <button id="terminal-push-btn" class="brutal-mini-btn" style="background-color: var(--accent-magenta); color: #fff; display: none;" onclick="handleGitPush()">
+                            git push origin documentation 🚀
+                        </button>
+                    </div>
+                </div>
+                <div class="terminal-body" id="ide-terminal-body" style="height: 180px;">
+                    <div class="terminal-line system">[SYSTEM] Welcome to the AutoDoc Agent Workspace Console.</div>
+                    <div class="terminal-line system">[SYSTEM] Connect ChatGPT or Gemini via Settings to start generating docs.</div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Toast Alert Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Main Client Script -->
+    <script src="app.js"></script>
+</body>
+</html>

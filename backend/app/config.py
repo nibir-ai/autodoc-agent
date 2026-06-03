@@ -11,9 +11,12 @@ class Settings(BaseSettings):
     ollama_model: str = "gemma2:2b"
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-1.5-flash"
 
-    # GitHub
+    # Git Providers
     github_token: str = ""
+    gitlab_token: str = ""
 
     # LangFuse
     langfuse_public_key: str = ""

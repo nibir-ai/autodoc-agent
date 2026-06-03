@@ -5,7 +5,7 @@ import logging
 from langgraph.graph import StateGraph, START, END
 
 from app.agents.state import AgentState
-from app.agents.nodes import (
+from app.agents.node import (
     fetch_repository,
     parse_code_structure,
     generate_docstrings,

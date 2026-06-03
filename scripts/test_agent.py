@@ -9,7 +9,15 @@ import sys
 import os
 import asyncio
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
+current_dir = os.path.dirname(os.path.abspath(__file__))
+parent_dir = os.path.abspath(os.path.join(current_dir, ".."))
+parent_backend_dir = os.path.abspath(os.path.join(current_dir, "..", "backend"))
+
+if os.path.isdir(os.path.join(parent_dir, "app")):
+    sys.path.insert(0, parent_dir)
+elif os.path.isdir(os.path.join(parent_backend_dir, "app")):
+    sys.path.insert(0, parent_backend_dir)
+
 
 from app.agents.graph import build_graph
 from app.agents.state import AgentState

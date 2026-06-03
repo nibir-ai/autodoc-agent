@@ -39,3 +39,31 @@ class GenerateStatusResponse(BaseModel):
     progress: int        # 0-100
     message: str
     result: Optional[GenerateResponse] = None
+    files: Optional[list[dict]] = None
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    username: str
+    status: str
+    message: str
+
+
+class LinkProviderRequest(BaseModel):
+    provider: str
+    identity: str
+
+
+class SettingsUpdateRequest(BaseModel):
+    llm_provider: Optional[str] = None
+    openai_model: Optional[str] = None
+    openai_api_key: Optional[str] = None
+    gemini_model: Optional[str] = None
+    gemini_api_key: Optional[str] = None
+    github_token: Optional[str] = None
+    gitlab_token: Optional[str] = None
+

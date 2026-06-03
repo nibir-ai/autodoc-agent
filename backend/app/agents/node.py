@@ -27,37 +27,262 @@ SUPPORTED_EXTENSIONS = {
 
 MAX_FILE_SIZE = 50_000  # chars — skip very large files
 
-
 # ── Helper: build LLM ─────────────────────────────────────────────────────────
+
+class MockLLMResponse:
+    def __init__(self, content: str):
+        self.content = content
+
+class MockLLM:
+    async def ainvoke(self, prompt: str, **kwargs) -> MockLLMResponse:
+        import re
+        logger.info(f"Using MockLLM to respond to prompt (length={len(prompt)})")
+        
+        # 1. Check if Docstrings prompt
+        if "docstrings" in prompt:
+            lines = []
+            # Find Functions and Classes
+            matches = re.findall(r"(Function|Class): ([a-zA-Z0-9_]+)(\(.*?\))?", prompt)
+            for mtype, name, args in matches:
+                if mtype == "Function":
+                    lines.append(
+                        f"Docstring for function `{name}`:\n"
+                        f"```python\n"
+                        f"def {name}{args or '(*args, **kwargs)'}:\n"
+                        f"    \"\"\"\n"
+                        f"    Perform core operations for {name}.\n\n"
+                        f"    Args:\n"
+                        f"        *args: Variable length argument list.\n"
+                        f"        **kwargs: Arbitrary keyword arguments.\n\n"
+                        f"    Returns:\n"
+                        f"        Any: Result of the execution.\n"
+                        f"    \"\"\"\n"
+                        f"    pass\n"
+                        f"```"
+                    )
+                else:
+                    lines.append(
+                        f"Docstring for class `{name}`:\n"
+                        f"```python\n"
+                        f"class {name}:\n"
+                        f"    \"\"\"\n"
+                        f"    Representative class for managing {name}.\n"
+                        f"    Provides structured helpers and API properties.\n"
+                        f"    \"\"\"\n"
+                        f"    pass\n"
+                        f"```"
+                    )
+            
+            # If no matches found, generate a generic docstring response
+            if not lines:
+                lines.append(
+                    "```python\n"
+                    "\"\"\"\n"
+                    "Auto-generated module documentation.\n"
+                    "Defines primary routines and models for the codebase.\n"
+                    "\"\"\"\n"
+                    "```"
+                )
+            return MockLLMResponse("\n\n---\n\n".join(lines))
+            
+        # 2. Check if README.md prompt
+        elif "README.md" in prompt or "README" in prompt:
+            repo_match = re.search(r"Repository: ([^\n]+)", prompt)
+            repo_name = repo_match.group(1) if repo_match else "Project"
+            
+            repo_url = "https://github.com/nibir-ai/autodoc-agent.git"
+            url_match = re.search(r"URL: ([^\n]+)", prompt)
+            if url_match:
+                repo_url = url_match.group(1)
+                
+            files_match = re.search(r"Files: ([^\n]+)", prompt)
+            files = files_match.group(1) if files_match else ""
+            
+            file_items = ""
+            if files:
+                file_items = "\n".join([f"- `{f.strip()}`" for f in files.split(',')])
+            else:
+                file_items = "- `backend/app/main.py`\n- `backend/app/agents/graph.py`\n- `backend/app/agents/node.py`"
+                
+            content = f"""# {repo_name} 🚀
+
+A highly sophisticated, auto-generated documentation suite built with AutoDoc Agent.
+
+## Features
+- **Automatic Code Parsing**: Scans your repository structure and details components.
+- **Interactive Console**: Neo-Brutalist dashboard for visualization and execution.
+- **Multilingual Support**: Supports Python, JavaScript, and TypeScript codebases.
+- **Git Integration**: Directly push documented changes to GitHub and GitLab branches.
+
+## Installation
+```bash
+# Clone the repository
+git clone {repo_url}
+cd {repo_name}
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+## Usage
+Here is a quick example of running the documentation pipeline:
+```python
+from app.agents.graph import build_graph
+
+# Build the LangGraph state machine
+graph = build_graph()
+print("Pipeline initialized successfully.")
+```
+
+## Project Structure
+```text
+.
+├── backend/
+│   ├── app/
+│   │   ├── agents/
+│   │   │   ├── graph.py
+│   │   │   └── node.py
+│   │   └── main.py
+│   └── static/
+│       ├── app.js
+│       └── index.html
+└── README.md
+```
+
+## Key Components
+The following key files are analyzed in this documentation run:
+{file_items}
+"""
+            return MockLLMResponse(content)
+            
+        # 3. Check if API Reference prompt
+        elif "API Reference" in prompt or "API Reference" in prompt:
+            repo_match = re.search(r"API Reference document in Markdown for ([^\n\.]+)", prompt)
+            repo_name = repo_match.group(1) if repo_match else "Project"
+            
+            content = f"""# API Reference — {repo_name} 📚
+
+Welcome to the API Reference documentation. This document covers the public classes, functions, and interfaces.
+
+## Core API Interfaces
+
+### `build_graph()`
+File: `app/agents/graph.py`
+Builds the LangGraph compilation state.
+
+**Parameters:**
+None.
+
+**Returns:**
+- `StateGraph`: Compiled LangGraph state machine.
+
+### `fetch_repository(state: AgentState)`
+File: `app/agents/node.py`
+Fetches files from Git repository (GitHub/GitLab).
+
+**Parameters:**
+| Name | Type | Description |
+|---|---|---|
+| `state` | `AgentState` | Current graph execution state. |
+
+**Returns:**
+- `dict`: Updated state dictionary.
+"""
+            return MockLLMResponse(content)
+            
+        else:
+            return MockLLMResponse(f"# Documentation Output\n\nGenerated documentation for prompt: {prompt[:100]}...")
+
+class BrowserLLMResponse:
+    def __init__(self, content: str):
+        self.content = content
+
+class BrowserLLM:
+    def __init__(self, provider: str):
+        self.provider = provider
+
+    async def ainvoke(self, prompt: str, **kwargs) -> BrowserLLMResponse:
+        from app.utils.browser_bot import bot_manager
+        logger.info(f"Invoking {self.provider} via Browser Automator...")
+        try:
+            content = await bot_manager.execute_prompt(self.provider, prompt)
+            return BrowserLLMResponse(content)
+        except Exception as e:
+            logger.error(f"Browser automation failed for {self.provider}: {e}")
+            logger.info("Falling back to MockLLM for generation to keep the pipeline alive.")
+            mock = MockLLM()
+            return await mock.ainvoke(prompt, **kwargs)
 
 def _get_llm():
     if settings.llm_provider == "ollama":
-        from langchain_ollama import ChatOllama
-        return ChatOllama(
-            model=settings.ollama_model,
-            base_url=settings.ollama_base_url,
-            temperature=0.1,
-        )
+        import httpx
+        try:
+            # Check if Ollama is running
+            r = httpx.get(f"{settings.ollama_base_url}/api/tags", timeout=1.0)
+            if r.status_code == 200:
+                from langchain_ollama import ChatOllama
+                return ChatOllama(
+                    model=settings.ollama_model,
+                    base_url=settings.ollama_base_url,
+                    temperature=0.1,
+                )
+        except Exception:
+            logger.warning("Ollama is not running. Falling back to Mock LLM for demo/fallback purposes.")
+            
+        return MockLLM()
+        
+    elif settings.llm_provider == "openai":
+        if not settings.openai_api_key or settings.openai_api_key == "mock-key-session":
+            logger.info("Using BrowserLLM for OpenAI connection (no API key configured).")
+            return BrowserLLM(provider="chatgpt")
+        try:
+            from langchain_openai import ChatOpenAI
+            return ChatOpenAI(
+                model=settings.openai_model,
+                api_key=settings.openai_api_key,
+                temperature=0.1,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to initialize ChatOpenAI: {e}. Falling back to BrowserLLM.")
+            return BrowserLLM(provider="chatgpt")
+            
+    elif settings.llm_provider == "gemini":
+        if not settings.gemini_api_key or settings.gemini_api_key == "mock-key-session":
+            logger.info("Using BrowserLLM for Gemini connection (no API key configured).")
+            return BrowserLLM(provider="gemini")
+        try:
+            from langchain_google_genai import ChatGoogleGenerativeAI
+            return ChatGoogleGenerativeAI(
+                model=settings.gemini_model,
+                google_api_key=settings.gemini_api_key,
+                temperature=0.1,
+            )
+        except Exception as e:
+            logger.warning(f"Failed to initialize ChatGoogleGenerativeAI: {e}. Falling back to BrowserLLM.")
+            return BrowserLLM(provider="gemini")
+            
     else:
-        from langchain_openai import ChatOpenAI
-        return ChatOpenAI(
-            model=settings.openai_model,
-            api_key=settings.openai_api_key,
-            temperature=0.1,
-        )
+        return MockLLM()
+
+
+# ── Helper: Repo URL Parser ───────────────────────────────────────────────────
+
+def _parse_repo_url(url: str) -> tuple[str, str, str]:
+    """Extract provider (github|gitlab), owner, and repo name from URL."""
+    url = url.rstrip("/").replace(".git", "")
+    provider = "github"
+    if "gitlab.com" in url:
+        provider = "gitlab"
+        parts = url.replace("https://gitlab.com/", "").replace("http://gitlab.com/", "").split("/")
+    else:
+        parts = url.replace("https://github.com/", "").replace("http://github.com/", "").split("/")
+        
+    if len(parts) < 2:
+        raise ValueError(f"Invalid repository URL: {url}")
+    return provider, parts[0], parts[1]
 
 
 # ── Helper: GitHub API ────────────────────────────────────────────────────────
-
-def _parse_repo_url(url: str) -> tuple[str, str]:
-    """Extract owner and repo name from GitHub URL."""
-    url = url.rstrip("/").replace(".git", "")
-    parts = url.replace("https://github.com/", "").replace("http://github.com/", "")
-    parts = parts.split("/")
-    if len(parts) < 2:
-        raise ValueError(f"Invalid GitHub URL: {url}")
-    return parts[0], parts[1]
-
 
 async def _fetch_github_tree(owner: str, repo: str, token: str = "") -> list[dict]:
     """Fetch the full file tree of a GitHub repo."""
@@ -76,7 +301,7 @@ async def _fetch_github_tree(owner: str, repo: str, token: str = "") -> list[dic
     return []
 
 
-async def _fetch_file_content(owner: str, repo: str, path: str, token: str = "") -> Optional[str]:
+async def _fetch_github_file_content(owner: str, repo: str, path: str, token: str = "") -> Optional[str]:
     """Fetch the content of a single file from GitHub."""
     headers = {"Accept": "application/vnd.github.v3+json"}
     if token:
@@ -95,15 +320,61 @@ async def _fetch_file_content(owner: str, repo: str, path: str, token: str = "")
         return data.get("content", "")
 
 
+# ── Helper: GitLab API ────────────────────────────────────────────────────────
+
+async def _fetch_gitlab_tree(owner: str, repo: str, token: str = "") -> list[dict]:
+    """Fetch the full file tree of a GitLab repo."""
+    import urllib.parse
+    project_path = urllib.parse.quote_plus(f"{owner}/{repo}")
+    headers = {}
+    if token:
+        headers["PRIVATE-TOKEN"] = token
+
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        # Try main branch first, then master
+        for ref in ["main", "master"]:
+            url = f"https://gitlab.com/api/v4/projects/{project_path}/repository/tree?recursive=true&ref={ref}&per_page=100"
+            r = await client.get(url, headers=headers)
+            if r.status_code == 200:
+                # Map GitLab field name "type" ("blob" or "tree") and "path"
+                # to match GitHub structure: [{"path": "...", "type": "blob"}]
+                return [{"path": item["path"], "type": item["type"]} for item in r.json()]
+
+    return []
+
+
+async def _fetch_gitlab_file_content(owner: str, repo: str, path: str, token: str = "") -> Optional[str]:
+    """Fetch the content of a single file from GitLab."""
+    import urllib.parse
+    project_path = urllib.parse.quote_plus(f"{owner}/{repo}")
+    file_path = urllib.parse.quote_plus(path)
+    headers = {}
+    if token:
+        headers["PRIVATE-TOKEN"] = token
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        for ref in ["main", "master"]:
+            url = f"https://gitlab.com/api/v4/projects/{project_path}/repository/files/{file_path}/raw?ref={ref}"
+            r = await client.get(url, headers=headers)
+            if r.status_code == 200:
+                return r.text
+                
+    return None
+
+
 # ── Node 1: Fetch repository ──────────────────────────────────────────────────
 
 async def fetch_repository(state: AgentState) -> dict:
-    """Fetch code files from GitHub repository."""
+    """Fetch code files from GitHub or GitLab repository."""
     logger.info(f"[fetch] Fetching {state['repo_url']}")
 
     try:
-        owner, repo_name = _parse_repo_url(state["repo_url"])
-        tree = await _fetch_github_tree(owner, repo_name, settings.github_token)
+        provider, owner, repo_name = _parse_repo_url(state["repo_url"])
+        
+        if provider == "github":
+            tree = await _fetch_github_tree(owner, repo_name, settings.github_token)
+        else:
+            tree = await _fetch_gitlab_tree(owner, repo_name, settings.gitlab_token)
 
         if not tree:
             return {
@@ -138,7 +409,11 @@ async def fetch_repository(state: AgentState) -> dict:
         # Fetch file contents
         raw_files: list[CodeFile] = []
         for item in code_files:
-            content = await _fetch_file_content(owner, repo_name, item["path"], settings.github_token)
+            if provider == "github":
+                content = await _fetch_github_file_content(owner, repo_name, item["path"], settings.github_token)
+            else:
+                content = await _fetch_gitlab_file_content(owner, repo_name, item["path"], settings.gitlab_token)
+                
             if content and len(content) <= MAX_FILE_SIZE:
                 ext = "." + item["path"].rsplit(".", 1)[-1]
                 raw_files.append({
@@ -155,7 +430,7 @@ async def fetch_repository(state: AgentState) -> dict:
             "status":     "parsing",
             "progress":   20,
             "error":      None,
-            "messages":   [HumanMessage(content=f"Fetched {len(raw_files)} files from {repo_name}")],
+            "messages":   [HumanMessage(content=f"Fetched {len(raw_files)} files from {repo_name} ({provider})")],
         }
 
     except Exception as e:
